@@ -1,4 +1,4 @@
-﻿# สร้างตัวติดตั้ง dist\service_opd.exe
+﻿# สร้างตัวติดตั้ง dist\service_Hospital_Indicators.exe
 #   1) ดึงซอร์สจาก GitHub (หรือ -Local = ใช้โฟลเดอร์นี้)
 #   2) ติดตั้ง node_modules (เฉพาะที่ใช้งานจริง) มาเก็บไว้ในตัวติดตั้ง
 #   3) ดาวน์โหลด Node.js runtime (ตรวจ SHA256) มาเก็บไว้ในตัวติดตั้ง -> ติดตั้งแบบ offline ได้
@@ -81,7 +81,7 @@ Copy-Item (Join-Path $nodeDir 'node.exe') (Join-Path $rt 'sopd-node.exe') -Force
 Copy-Item (Join-Path $nodeDir 'LICENSE') (Join-Path $rt 'NODE-LICENSE.txt') -Force
 
 # ---------- 4) ไอคอน + ตัวเปิดโปรแกรม ----------
-$ico = Join-Path $PSScriptRoot 'assets\sopd.ico'
+$ico = Join-Path $PSScriptRoot 'assets\shi.ico'
 if (-not (Test-Path $ico)) { Step 'สร้างไอคอน'; & (Join-Path $PSScriptRoot 'make-icon.ps1') -Out $ico }
 Step 'คอมไพล์ ServiceOPD.exe'
 & $csc /nologo /codepage:65001 /target:winexe /optimize+ "/win32icon:$ico" "/out:$(Join-Path $Stage 'ServiceOPD.exe')" `
@@ -89,8 +89,8 @@ Step 'คอมไพล์ ServiceOPD.exe'
 if ($LASTEXITCODE -ne 0) { throw 'คอมไพล์ ServiceOPD.exe ไม่สำเร็จ' }
 
 # ---------- 5) ตัวติดตั้ง (ลบตัวเดิมก่อน) ----------
-$out = Join-Path $Dist 'service_opd.exe'
-if (Test-Path $out) { Step 'ลบตัวติดตั้งเดิม'; Remove-Item $out -Force }
+$out = Join-Path $Dist 'service_Hospital_Indicators.exe'
+foreach ($old in $out, (Join-Path $Dist 'service_opd.exe')) { if (Test-Path $old) { Step "ลบตัวติดตั้งเดิม $(Split-Path $old -Leaf)"; Remove-Item $old -Force } }
 Step "คอมไพล์ตัวติดตั้ง v$version"
 & $iscc /Q "/DAppVersion=$version" "/DStageDir=$Stage" "/DDistDir=$Dist" (Join-Path $PSScriptRoot 'service_opd.iss')
 if ($LASTEXITCODE -ne 0) { throw 'Inno Setup คอมไพล์ไม่สำเร็จ' }

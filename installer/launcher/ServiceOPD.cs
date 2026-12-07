@@ -50,7 +50,7 @@ static class Program
 
         tray = new NotifyIcon();
         try { tray.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { tray.Icon = SystemIcons.Application; }
-        tray.Text = "Service OPD (พอร์ต " + PORT + ")";
+        tray.Text = "Service Hospital Indicators (พอร์ต " + PORT + ")";
         ContextMenuStrip menu = new ContextMenuStrip();
         ToolStripItem open = menu.Items.Add("เปิดโปรแกรม", null, delegate { OpenApp(); });
         open.Font = new Font(open.Font, FontStyle.Bold);
@@ -114,7 +114,7 @@ static class Program
         if (node == null)
         {
             Log("ไม่พบ Node.js");
-            MessageBox.Show("ไม่พบ Node.js สำหรับเปิดเซิร์ฟเวอร์\nกรุณาติดตั้งโปรแกรม Service OPD ใหม่", "Service OPD", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show("ไม่พบ Node.js สำหรับเปิดเซิร์ฟเวอร์\nกรุณาติดตั้งโปรแกรม Service Hospital Indicators ใหม่", "Service Hospital Indicators", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return;
         }
         string appDir = Path.Combine(BaseDir, "app");
@@ -244,7 +244,7 @@ static class Program
         if (ui == null || tray == null) return;
         try
         {
-            ui.BeginInvoke((MethodInvoker)delegate { tray.ShowBalloonTip(8000, "Service OPD", text, icon); });
+            ui.BeginInvoke((MethodInvoker)delegate { tray.ShowBalloonTip(8000, "Service Hospital Indicators", text, icon); });
         }
         catch { }
     }

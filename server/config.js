@@ -41,4 +41,4 @@ function isDbConfigured(cfg) {
   return !!(d.host && d.database && d.user);
 }
 
-module.exports = { load, save, generateToken, isDbConfigured };
+module.exports = { load, save, generateToken, isDbConfigured, DATA_DIR };

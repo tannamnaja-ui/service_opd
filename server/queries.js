@@ -19,6 +19,13 @@ const DOCTOR = { requires: SVC, expr: svc('MIN', 'service_begin_datetime', 'OPD-
 //   ซักประวัติเสร็จ = เวลาสิ้นสุดของการซักประวัติรอบแรก (MIN) — บางรายเปิดหน้าซักประวัติซ้ำภายหลัง
 //   แพทย์ตรวจเสร็จ  = เวลาสิ้นสุดของการตรวจครั้งสุดท้าย (MAX) — รับยาหลังแพทย์ทุกห้องตรวจเสร็จ
 const NURSE_END = svc('MIN', 'service_end_datetime', 'OPD-SCREEN');
+
+// ห้องแพทย์แผนไทย / กายภาพบำบัด ไม่ได้ซักประวัติผ่านหน้าจอซักประวัติ (OPD-SCREEN)
+// -> ถ้าไม่มี OPD-SCREEN ใช้เวลารับคิวที่ห้องตรวจ opd_dep_queue.accept_datetime (depcode = main_dep) เป็นเวลาซักประวัติ
+const QUEUE_SCREEN_DEPS = ['262', '263', '357', '358']; // 262/263 แพทย์แผนไทย · 357/358 กายภาพบำบัด
+const QUEUE_TABLES = ['opd_dep_queue.vn', 'opd_dep_queue.depcode', 'opd_dep_queue.accept_datetime'];
+const NURSE_QUEUE = `CASE WHEN o.main_dep IN (${QUEUE_SCREEN_DEPS.map((d) => `'${d}'`).join(',')})
+  THEN (SELECT MIN(q.accept_datetime) FROM opd_dep_queue q WHERE q.vn = o.vn AND q.depcode = o.main_dep) END`;
 const DOCTOR_END = svc('MAX', 'service_end_datetime', 'OPD-DOCTOR');
 
 // ระยะเวลาระหว่าง 2 จุด (นาที) · ติดลบ = เวลาทับซ้อน · เกิน 24 ชม. = ลงข้อมูลผิด
@@ -73,7 +80,7 @@ function resetDetection() { haveCols = null; }
 
 async function loadColumns(run) {
   if (haveCols) return haveCols;
-  const all = [NURSE, DOCTOR, ...Object.values(DRUG_OPTIONS), { requires: ER_TABLES }, { requires: HAS_DRUG_REQ }].flatMap((x) => x.requires);
+  const all = [NURSE, DOCTOR, ...Object.values(DRUG_OPTIONS), { requires: ER_TABLES }, { requires: HAS_DRUG_REQ }, { requires: QUEUE_TABLES }].flatMap((x) => x.requires);
   const tables = [...new Set(all.map((x) => x.split('.')[0]))];
   let cols = [];
   try {
@@ -209,12 +216,14 @@ async function visits(run, { start, end, dep, appt }) {
   if (ex.sql) { where += ex.sql; params.push(...ex.params); }
   if ((await loadColumns(run)).has('er_regist.vn')) where += ' AND ' + NOT_ER;
   if (dep) { where += ' AND o.main_dep = ?'; params.push(dep); }
+  const have = await loadColumns(run);
   const rows = await run(
     `SELECT o.vn, o.hn, o.vstdate, o.vsttime, o.main_dep, k.department,
             CONCAT(COALESCE(p.pname,''), COALESCE(p.fname,''), ' ', COALESCE(p.lname,'')) AS ptname,
             ${src.nurse ? src.nurse.expr : 'NULL'} AS nurse_time, ${src.doctor ? src.doctor.expr : 'NULL'} AS doctor_time,
             ${src.nurse ? NURSE_END : 'NULL'} AS nurse_end, ${src.doctor ? DOCTOR_END : 'NULL'} AS doctor_end,
-            ${hasDrugCol(await loadColumns(run))} AS has_drug${drugCols ? ', ' + drugCols : ''}
+            ${QUEUE_TABLES.every((c) => have.has(c)) ? NURSE_QUEUE : 'NULL'} AS nurse_queue,
+            ${hasDrugCol(have)} AS has_drug${drugCols ? ', ' + drugCols : ''}
        FROM ovst o
        LEFT JOIN patient p ON p.hn = o.hn
        LEFT JOIN kskdepartment k ON k.depcode = o.main_dep
@@ -227,7 +236,10 @@ async function visits(run, { start, end, dep, appt }) {
   const list = rows.map((r) => {
     const vstdate = String(r.vstdate).slice(0, 10);
     const t0 = toMinutes(r.vsttime, vstdate);
-    const tn = toMinutes(r.nurse_time, vstdate);
+    // ซักประวัติ: OPD-SCREEN · ไม่มี (ห้องแผนไทย/กายภาพ) ใช้เวลารับคิวห้องตรวจ
+    const nurseQ = !present(r.nurse_time) && present(r.nurse_queue);
+    const nurseVal = nurseQ ? r.nurse_queue : r.nurse_time;
+    const tn = toMinutes(nurseVal, vstdate);
     const td = toMinutes(r.doctor_time, vstdate);
     const tnE = toMinutes(r.nurse_end, vstdate), tdE = toMinutes(r.doctor_end, vstdate);
     // จ่ายยา: ใช้แหล่งแรกที่มีค่าของรายนี้
@@ -243,7 +255,7 @@ async function visits(run, { start, end, dep, appt }) {
       vn: r.vn, hn: r.hn, vstdate, vsttime: hhmm(r.vsttime),
       depcode: r.main_dep, department: r.department || (r.main_dep ? `(${r.main_dep})` : '-'),
       ptname: (r.ptname || '').trim(),
-      nurse_time: hhmm(r.nurse_time), doctor_time: hhmm(r.doctor_time), drug_time: hhmm(drugVal), drug_src: di >= 0 ? drugs[di].short : null, no_drug: noDrug,
+      nurse_time: hhmm(nurseVal), nurse_src: nurseQ ? 'รับคิวห้องตรวจ' : null, doctor_time: hhmm(r.doctor_time), drug_time: hhmm(drugVal), drug_src: di >= 0 ? drugs[di].short : null, no_drug: noDrug,
       // ตัวเลขเล็กใต้เวลา = ระยะเวลาของแต่ละช่วง
       //   ซักประวัติ = มาถึง -> เริ่มซักประวัติ
       //   แพทย์      = ซักประวัติเสร็จ -> แพทย์เริ่มตรวจ (ไม่มีเวลาเสร็จ ใช้เวลาเริ่มซักประวัติ / มาถึง)

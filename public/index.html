@@ -3,17 +3,56 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ระยะเวลาผู้รับบริการ OPD</title>
+  <title>Service Hospital · หน้าแรก</title>
   <link rel="stylesheet" href="/css/style.css">
 </head>
 <body>
-  <div class="app">
+  <!-- หน้าแรก (/index ไม่มี #) : เลือกระบบที่ต้องการใช้งาน -->
+  <div class="home hidden" id="home">
+    <header class="home-top">
+      <div class="side-brand home-brand">
+        <div class="brand-icon">⏱</div>
+        <div><b>Service Hospital</b><small id="homeHosp">ระบบติดตามบริการโรงพยาบาล</small></div>
+      </div>
+      <div class="home-user">
+        <div class="user-chip"><div class="avatar" id="homeAvatar">?</div><div><b id="homeUserName">-</b><small id="homeUserKind"></small></div></div>
+        <button id="homeLogout" class="btn btn-ghost btn-sm">ออกจากระบบ</button>
+      </div>
+    </header>
+    <main class="home-main">
+      <h1>เลือกระบบที่ต้องการใช้งาน</h1>
+      <p class="home-sub">กดที่กล่องเพื่อเข้าใช้งาน</p>
+      <div class="home-grid">
+        <a class="home-card c-opd" href="/index#visits">
+          <div class="hc-icon">⏱</div>
+          <h3>OPD 2 ชม. / ER<br><small class="home-sub">(นโยบายของขวัญปีใหม่ 2570)</small></h3>
+          <p>ระยะเวลาผู้รับบริการผู้ป่วยนอกไม่เกิน 2 ชั่วโมง และห้องฉุกเฉินตามเกณฑ์ระดับคัดแยก</p>
+          <span class="hc-go">เข้าใช้งาน →</span>
+        </a>
+        <a class="home-card c-ipd" href="/ipd">
+          <div class="hc-icon">🛏</div>
+          <h3>ตัวชี้วัด IPD ปี 70</h3>
+          <p>ระบบงานผู้ป่วยใน ปีงบประมาณ 2570</p>
+          <span class="hc-go">เข้าใช้งาน →</span>
+        </a>
+        <a class="home-card c-ncd" href="/ncd">
+          <div class="hc-icon">💗</div>
+          <h3>ตัวชี้วัด NCD ปี 70</h3>
+          <p>ระบบงานโรคไม่ติดต่อเรื้อรัง ปีงบประมาณ 2570</p>
+          <span class="hc-go">เข้าใช้งาน →</span>
+        </a>
+      </div>
+    </main>
+  </div>
+
+  <div class="app" id="opdApp">
     <aside class="sidebar">
       <div class="side-brand">
         <div class="brand-icon">⏱</div>
-        <div><b>Service OPD</b><small>ระยะเวลาผู้รับบริการ</small></div>
+        <div><b>Service Hospital</b><small>ระยะเวลาผู้รับบริการ</small></div>
       </div>
       <nav class="menu">
+        <a href="/index" class="menu-home"><span class="ico">🏠</span>หน้าแรก</a>
         <a href="#dashboard" data-view="dashboard"><span class="ico">📊</span>แดชบอร์ดการมารับบริการ</a>
         <a href="#visits" data-view="visits"><span class="ico">📋</span>ข้อมูลผู้มารับบริการ</a>
         <a href="#er" data-view="er"><span class="ico">🚑</span>ห้องฉุกเฉิน (ER)</a>
@@ -122,6 +161,7 @@
 
       <!-- เมนู 2: ข้อมูลผู้รับบริการ -->
       <section id="view-visits" class="hidden">
+        <div class="kpis kpis-3" id="visitKpis"></div>
         <div class="card">
           <div class="toolbar">
             <div class="toolbar-left">
@@ -194,7 +234,7 @@
           <thead><tr><th>จุด</th><th>ตาราง.คอลัมน์</th><th>ความหมาย</th></tr></thead>
           <tbody>
             <tr><td>เปิดบริการ</td><td><code>ovst.vstdate + ovst.vsttime</code></td><td>เวลาลงทะเบียน / มาถึง (จุดเริ่มนับ)</td></tr>
-            <tr><td>พยาบาลซักประวัติ</td><td><code>ovst_service_time</code> type <code>OPD-SCREEN</code> → <code>service_begin_datetime</code></td><td>เวลาเริ่มซักประวัติ (เอาเวลาแรกสุด)</td></tr>
+            <tr><td>พยาบาลซักประวัติ</td><td><code>ovst_service_time</code> type <code>OPD-SCREEN</code> → <code>service_begin_datetime</code></td><td>เวลาเริ่มซักประวัติ (เอาเวลาแรกสุด)<br><small>ห้อง <b>แพทย์แผนไทย</b> (262, 263) และ <b>กายภาพบำบัด</b> (357, 358) ที่ไม่มี OPD-SCREEN ใช้เวลารับคิวที่ห้องตรวจ <code>opd_dep_queue.accept_datetime</code> (depcode = main_dep) แสดงป้าย “รับคิวห้องตรวจ”</small></td></tr>
             <tr><td>แพทย์ตรวจ</td><td><code>ovst_service_time</code> type <code>OPD-DOCTOR</code> → <code>service_begin_datetime</code></td><td>เวลาแพทย์เริ่มตรวจ (เอาเวลาแรกสุด)</td></tr>
             <tr><td>จ่ายยา</td><td colspan="2">ลองทุกแหล่งให้อัตโนมัติ <b>ทีละราย</b> ใช้แหล่งแรกที่มีเวลาบันทึก ตามลำดับด้านล่าง (โรงพยาบาลที่บางครั้งกดจ่ายยา บางครั้งไม่กด หรือใช้ปะปนกัน ก็คิดเวลาได้)
               <ol class="drug-chain" id="aboutDrug"></ol></td></tr>

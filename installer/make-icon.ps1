@@ -1,7 +1,8 @@
-﻿# สร้างไอคอนโปรแกรม: วงกลมสีเขียว มีตัวอักษร SOPD อยู่ในวงกลม
-# ผลลัพธ์: installer/assets/sopd.ico (หลายขนาดในไฟล์เดียว) + public/favicon.ico
+﻿# สร้างไอคอนโปรแกรม: วงกลมสีเขียว มีตัวอักษร (ค่าเริ่มต้น SHI) อยู่ในวงกลม
+# ผลลัพธ์: installer/assets/shi.ico (หลายขนาดในไฟล์เดียว) + public/favicon.ico
 param(
-  [string]$Out = (Join-Path $PSScriptRoot 'assets\sopd.ico')
+  [string]$Out = (Join-Path $PSScriptRoot 'assets\shi.ico'),
+  [string]$Text = 'SHI'
 )
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
@@ -31,14 +32,14 @@ function New-IconPng([int]$size) {
     $pen.Dispose()
   }
 
-  # ตัวอักษร SOPD สีขาว กว้างประมาณ 72% ของวงกลม กึ่งกลาง
+  # ตัวอักษรสีขาว กว้างประมาณ 64% ของวงกลม กึ่งกลาง
   $family = New-Object System.Drawing.FontFamily 'Segoe UI'
   $style = [System.Drawing.FontStyle]::Bold
   $path = New-Object System.Drawing.Drawing2D.GraphicsPath
   $fmt = [System.Drawing.StringFormat]::GenericTypographic
-  $path.AddString('SOPD', $family, [int]$style, 100.0, (New-Object System.Drawing.PointF 0, 0), $fmt)
+  $path.AddString($Text, $family, [int]$style, 100.0, (New-Object System.Drawing.PointF 0, 0), $fmt)
   $b = $path.GetBounds()
-  $target = $d * 0.72
+  $target = $d * 0.64
   $scale = $target / $b.Width
   $m = New-Object System.Drawing.Drawing2D.Matrix
   $m.Translate(-$b.X, -$b.Y)
@@ -81,5 +82,5 @@ New-Item -ItemType Directory -Force (Split-Path $Out) | Out-Null
 [System.IO.File]::WriteAllBytes($Out, $ms.ToArray())
 
 # ภาพตัวอย่าง 256px ไว้ดู
-[System.IO.File]::WriteAllBytes((Join-Path (Split-Path $Out) 'sopd-256.png'), $images[$images.Count - 1])
+[System.IO.File]::WriteAllBytes((Join-Path (Split-Path $Out) 'shi-256.png'), $images[$images.Count - 1])
 Write-Host "icon -> $Out"

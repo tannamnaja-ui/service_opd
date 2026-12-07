@@ -1,15 +1,23 @@
-# Service OPD · ระบบแสดงระยะเวลาของผู้รับบริการ OPD
+# Service Hospital Indicators · ระบบตัวชี้วัดโรงพยาบาลจาก HOSxP
 
-ระบบเว็บ (พอร์ต 3502) แสดงระยะเวลารอคอยของผู้รับบริการ OPD และห้องฉุกเฉิน (ER) จากฐานข้อมูล HOSxP (MySQL / PostgreSQL)
+ระบบเว็บ (พอร์ต 3502) ติดตามตัวชี้วัดของโรงพยาบาลจากฐานข้อมูล HOSxP (MySQL / PostgreSQL) — หน้าแรกเลือกได้ 3 ระบบ
+
+| ระบบ | สิ่งที่แสดง |
+|---|---|
+| **OPD 2 ชม. / ER** (นโยบายของขวัญปีใหม่ 2570) | แดชบอร์ดระยะเวลารอคอย OPD (เกิน / ไม่เกิน 2 ชม.) แยกจุดบริการ · รายชื่อผู้รับบริการและเวลาแต่ละขั้นตอน · พิมพ์สรุป · ER ตามเกณฑ์ระดับคัดแยก พร้อมเหตุผลที่ไม่ผ่าน |
+| **ตัวชี้วัด IPD ปี 70** | ตัวชี้วัดกระทรวง (RTA, Stroke, STEMI, ทารกแรกเกิด, Sepsis) · คุณภาพ / ความปลอดภัย (บันทึกรายเดือนต่อหอ) · BOR, ALOS, Readmit, CMI, Productivity |
+| **ตัวชี้วัด NCD ปี 70** | คัดกรอง DM/HT อายุ 35+ และติดตามผู้สงสัยป่วย · ควบคุมโรค (HbA1c, BP) · Remission · CV risk, ตา, เท้า, คัดกรองไต, ชะลอไตเสื่อม, ACSC |
+
+ทุกตัวชี้วัดมีปุ่ม **ℹ About** อธิบายสูตร ตัวตั้ง ตัวหาร และตารางที่ใช้
 
 ## ติดตั้งบน Windows (แนะนำ)
-1. ดาวน์โหลด `service_opd.exe` จากหน้า [Releases](https://github.com/tannamnaja-ui/service_opd/releases)
+1. ดาวน์โหลด `service_Hospital_Indicators.exe` จากหน้า [Releases](https://github.com/tannamnaja-ui/service_opd/releases)
 2. ดับเบิลคลิกเพื่อติดตั้ง — **ไม่ต้องใช้อินเทอร์เน็ต** (มี Node.js และไลบรารีทั้งหมดมาในตัว)
    - ถ้าเครื่องมี Node.js v18 ขึ้นไปอยู่แล้ว ตัวติดตั้งจะข้ามการติดตั้ง Node.js
-   - ถ้ามีเวอร์ชันเดิมอยู่ จะถอนการติดตั้งให้อัตโนมัติก่อน (ค่าการเชื่อมต่อเดิมยังอยู่)
-3. เปิดโปรแกรมจากไอคอน **Service OPD** — ไม่มีหน้าต่าง command prompt
+   - ถ้ามีเวอร์ชันเดิมอยู่ (รวมถึง Service OPD เดิม) จะถอนการติดตั้งให้อัตโนมัติก่อน (ค่าการเชื่อมต่อเดิมยังอยู่)
+3. เปิดโปรแกรมจากไอคอน **Service Hospital Indicators** — ไม่มีหน้าต่าง command prompt
    - หน้าโปรแกรมเปิดเป็นหน้าต่างแอป · ไอคอนที่ถาดระบบ (ข้างนาฬิกา) ใช้เปิดหน้าโปรแกรม / ปิดโปรแกรม
-   - ค่าการเชื่อมต่อและ log เก็บที่ `C:\ProgramData\ServiceOPD`
+   - ค่าการเชื่อมต่อ ข้อมูลที่บันทึกเอง และ log เก็บที่ `C:\ProgramData\ServiceOPD`
 
 ### สร้างตัวติดตั้งเอง
 ต้องมี Inno Setup 6, Git, Node.js (สำหรับ npm) และอินเทอร์เน็ตตอน build
@@ -17,7 +25,7 @@
 powershell -ExecutionPolicy Bypass -File installer\build.ps1          # ดึงซอร์สจาก GitHub
 powershell -ExecutionPolicy Bypass -File installer\build.ps1 -Local   # ใช้ซอร์สในเครื่อง
 ```
-ได้ไฟล์ `dist\service_opd.exe`
+ได้ไฟล์ `dist\service_Hospital_Indicators.exe`
 
 ## รันแบบนักพัฒนา
 ```
@@ -37,5 +45,6 @@ npm start
 - ข้อมูลทั้งหมดเรียกผ่าน `GET /api/x/<เส้นทางที่เข้ารหัส AES-256>` และต้องส่ง header `X-API-Token: <token>`
 - ไม่มี token → 401, token ผิด → 403
 
-## ที่มาของเวลา
-ดูได้ในโปรแกรมที่ปุ่ม **ℹ About · คิดจากอะไร** (แยกของ OPD และ ER) · โค้ดอยู่ที่ `server/queries.js`
+## โค้ด
+- `server/queries.js` — OPD / ER · `server/ipd.js` — IPD · `server/ncd.js` — NCD
+- ข้อมูลที่บันทึกเอง: `ipd-manual.json`, `ncd-settings.json` ในโฟลเดอร์ข้อมูล (ไม่อยู่ใน git)

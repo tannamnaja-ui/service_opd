@@ -11,6 +11,11 @@
   $('userName').textContent = user.name || '-';
   $('userKind').textContent = API.S.kind === 'bms' ? 'BMS Session' : 'HOSxP User';
   $('avatar').textContent = (user.name || '?').trim().charAt(0);
+  $('homeUserName').textContent = $('userName').textContent;
+  $('homeUserKind').textContent = $('userKind').textContent;
+  $('homeAvatar').textContent = $('avatar').textContent;
+  API.get('/api/info').then((i) => { if (i.hospname) $('homeHosp').textContent = i.hospname; }).catch(() => {});
+  $('homeLogout').onclick = () => $('btnLogout').click();
   $('btnLogout').onclick = async () => {
     try { await API.post('/api/auth/logout'); } catch { /* ignore */ }
     API.S.clear();
@@ -122,7 +127,18 @@
     document.querySelectorAll('.opd-only').forEach((el) => el.classList.toggle('hidden', view === 'er'));
     $('pageTitle').textContent = TITLES[view];
   }
-  window.addEventListener('hashchange', () => { setView(location.hash.slice(1)); load(); });
+  // /index (ไม่มี #) = หน้าแรก เลือกระบบ · มี # = ระบบ OPD 2 ชม. / ER
+  function route() {
+    const h = location.hash.slice(1);
+    const home = !h;
+    $('home').classList.toggle('hidden', !home);
+    $('opdApp').classList.toggle('hidden', home);
+    document.title = home ? 'Service Hospital · หน้าแรก' : 'OPD 2 ชม. / ER · ' + (TITLES[h] || TITLES.dashboard);
+    if (home) return;
+    setView(h);
+    load();
+  }
+  window.addEventListener('hashchange', route);
 
   $('dStart').value = $('dEnd').value = today();
   let depKey = '';
@@ -177,21 +193,20 @@
   }
 
   // ---------- เมนู 1: แดชบอร์ด ----------
+  const pctOf = (n, base) => (base ? (Math.round((n / base) * 1000) / 10).toFixed(1) + '%' : '-');
   function renderDashboard(d) {
     const deps = d.byDep;
     const focus = d.selected || d.overall;
     const sorted = [...deps].sort((a, b) => b.count - a.count);
-    const most = sorted[0], least = sorted[sorted.length - 1];
     const okN = d.hourly.reduce((a, h) => a + h.ok, 0); // ไม่เกิน 2 ชม. (ตามจุดที่เลือก)
+    const baseNote = `คิด % จาก${d.selected ? 'ผู้รับบริการจุดที่เลือก' : 'ผู้รับบริการทั้งหมด'} ${num(focus.count)} ราย`;
     const kpis = [
       { label: d.selected ? 'ผู้รับบริการ (จุดที่เลือก)' : 'ผู้รับบริการทั้งหมด', value: num(focus.count) + ' ราย', note: d.selected ? `จากทั้งหมด ${num(d.overall.count)} ราย` : `${deps.length} จุดบริการ`, accent: true },
-      { label: 'จุดบริการที่จำนวนผู้รับบริการมากที่สุด', value: most ? esc(most.department) : '-', note: most ? num(most.count) + ' ราย' : '', sm: true },
-      { label: 'จุดบริการที่จำนวนผู้รับบริการน้อยที่สุด', value: least ? esc(least.department) : '-', note: least ? num(least.count) + ' ราย' : '', sm: true },
       { label: 'ระยะเวลาเฉลี่ยรวมต่อคน', value: overVal(focus.avg_total), over: focus.avg_total > LIMIT, note: `ซักประวัติ ${dur(focus.avg_nurse)} · แพทย์ ${dur(focus.avg_doctor)}` },
-      { label: 'ไม่เกิน 2 ชั่วโมง', value: `<span style="color:#1e7b4a">✔ ${num(okN)}</span> ราย`, ok: true, note: focus.count ? `${Math.round((okN / focus.count) * 100)}% ของผู้รับบริการ` : '' },
-      { label: 'เกิน 2 ชั่วโมง', value: `<span style="color:var(--danger)">⚠ ${num(focus.over_count)}</span> ราย`, note: focus.count ? `${Math.round((focus.over_count / focus.count) * 100)}% ของผู้รับบริการ` : '' },
+      { label: 'ไม่เกิน 2 ชั่วโมง', value: `<span style="color:#1e7b4a">✔ ${num(okN)}</span> ราย <span class="k-pct ok">${pctOf(okN, focus.count)}</span>`, ok: true, note: baseNote },
+      { label: 'เกิน 2 ชั่วโมง', value: `<span style="color:var(--danger)">⚠ ${num(focus.over_count)}</span> ราย <span class="k-pct over">${pctOf(focus.over_count, focus.count)}</span>`, overBox: true, note: baseNote },
     ];
-    $('kpis').innerHTML = kpis.map((k) => `<div class="kpi${k.accent ? ' accent' : ''}${k.over ? ' kpi-over' : ''}${k.ok ? ' kpi-ok' : ''}"><div class="k-label">${k.label}</div>
+    $('kpis').innerHTML = kpis.map((k) => `<div class="kpi${k.accent ? ' accent' : ''}${k.over || k.overBox ? ' kpi-over' : ''}${k.ok ? ' kpi-ok' : ''}"><div class="k-label">${k.label}</div>
       <div class="k-value${k.sm ? ' sm' : ''}">${k.value}</div><div class="k-note">${k.note}</div></div>`).join('');
 
     if (!deps.length) {
@@ -280,7 +295,37 @@
     if (!d) return;
     $('overCount').textContent = num(d.rows.filter((r) => r.over).length);
     $('okCount').textContent = num(d.rows.filter(isOk).length);
+    // แดชบอร์ด 3 กล่อง: ทั้งหมด / เกิน 2 ชม. / ไม่เกิน 2 ชม. (คลิกกล่องเพื่อกรองตาราง)
+    const all = d.rows.length, ov = d.rows.filter((r) => r.over).length, ok = d.rows.filter(isOk).length;
+    const pct = () => `คิด % จาก${combo.value ? 'ผู้รับบริการจุดที่เลือก' : 'ผู้รับบริการทั้งหมด'} ${num(all)} ราย`;
+    const box = (cls, f, label, val, note) => `<div class="kpi kpi-click ${cls}" data-f="${f}" title="คลิกเพื่อกรองตาราง"><div class="k-label">${label}</div>
+      <div class="k-value">${val}</div><div class="k-note">${note}</div></div>`;
+    const rest = all - ov - ok;
+    $('visitKpis').innerHTML =
+      box('accent', 'all', 'คนไข้ทั้งหมด', num(all) + ' ราย', rest ? `ยังไม่ครบขั้นตอน (ไม่มีเวลารวม) ${num(rest)} ราย` : 'คลิกเพื่อแสดงทั้งหมด') +
+      (() => {
+        // ใช้ค่าเฉลี่ยเดียวกับแถวสรุปท้ายตาราง (ทั้งหมด หรือเฉพาะจุดที่เลือก)
+        const o = (d.summary && d.summary.overall) || {};
+        const avg = o.avg_total ?? avgOf(d.rows.map((r) => r.total_min));
+        const an = o.avg_nurse ?? null, ad = o.avg_doctor ?? null;
+        return `<div class="kpi${avg > LIMIT ? ' kpi-over' : ''}"><div class="k-label">ระยะเวลาเฉลี่ยรวมต่อคน</div>
+          <div class="k-value">${overVal(avg)}</div><div class="k-note">ซักประวัติ ${dur(an)} · แพทย์ ${dur(ad)}</div></div>`;
+      })() +
+      box('kpi-over', 'over', 'เกิน 2 ชั่วโมง', `<span style="color:var(--danger)">⚠ ${num(ov)}</span> ราย <span class="k-pct over">${pctOf(ov, all)}</span>`, pct()) +
+      box('kpi-ok', 'ok', 'ไม่เกิน 2 ชั่วโมง', `<span style="color:#1e7b4a">✔ ${num(ok)}</span> ราย <span class="k-pct ok">${pctOf(ok, all)}</span>`, pct());
+    markKpiFilter();
   }
+  function markKpiFilter() {
+    const f = $('onlyOver').checked ? 'over' : $('onlyOk').checked ? 'ok' : 'all';
+    document.querySelectorAll('#visitKpis .kpi[data-f]').forEach((b) => b.classList.toggle('on', b.dataset.f === f));
+  }
+  $('visitKpis').addEventListener('click', (e) => {
+    const b = e.target.closest('.kpi[data-f]');
+    if (!b) return;
+    $('onlyOver').checked = b.dataset.f === 'over';
+    $('onlyOk').checked = b.dataset.f === 'ok';
+    drawRows(); drawFoot(); markKpiFilter();
+  });
   function drawFoot() {
     const d = lastVisits;
     if (!d) return;
@@ -338,12 +383,12 @@
     $('tbody').innerHTML = rows.map((r, i) => `<tr class="${r.over ? 'over' : ''}">
       <td class="c">${i + 1}</td><td>${thDate(r.vstdate)}</td><td class="c">${r.vsttime || '-'}</td><td>${esc(r.hn)}</td>
       <td class="nm" title="${esc(r.ptname)}">${esc(r.ptname)}</td><td>${esc(r.department)}</td>
-      <td class="c">${cellTime(r.nurse_time, r.wait_nurse, null, 'ยังไม่ได้ซักประวัติ', 'มาถึง')}</td><td class="c">${cellTime(r.doctor_time, r.wait_doctor, null, 'ยังไม่ได้พบแพทย์', r.doctor_from, r.doctor_overlap)}</td>
+      <td class="c">${cellTime(r.nurse_time, r.wait_nurse, r.nurse_src, 'ยังไม่ได้ซักประวัติ', 'มาถึง')}</td><td class="c">${cellTime(r.doctor_time, r.wait_doctor, null, 'ยังไม่ได้พบแพทย์', r.doctor_from, r.doctor_overlap)}</td>
       <td class="c">${drugCell(r)}</td>
       <td class="num total">${dur(r.total_min)}${r.over ? ' ⚠' : ''}${r.total_min !== null && !r.complete ? ' <span class="badge gray" title="ยังไม่มีเวลาจ่ายยา">ยังไม่ครบ</span>' : ''}</td></tr>`).join('');
   }
   $('rowSearch').addEventListener('input', drawRows);
-  exclusive('onlyOver', 'onlyOk', () => { drawRows(); drawFoot(); });
+  exclusive('onlyOver', 'onlyOk', () => { drawRows(); drawFoot(); markKpiFilter(); });
 
   // ---------- เมนู 3: ห้องฉุกเฉิน (ER) ----------
   let lastEr = null;
@@ -694,6 +739,5 @@
     exModal.classList.remove('show');
   });
 
-  setView(location.hash.slice(1) || 'dashboard');
-  load();
+  route();
 })();
