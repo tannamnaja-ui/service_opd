@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ตั้งค่าการเชื่อมต่อ - ระยะเวลาผู้รับบริการ OPD</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div class="auth-wrap">
+    <div class="auth-card wide">
+      <div class="brand">
+        <div class="brand-icon">⚙</div>
+        <h1>ตั้งค่าการเชื่อมต่อฐานข้อมูล</h1>
+        <p>เชื่อมต่อฐานข้อมูล HOSxP และสร้าง Token สำหรับ API</p>
+      </div>
+
+      <div id="alert" class="alert"></div>
+
+      <form id="cfgForm" autocomplete="off">
+        <div class="field">
+          <label>ประเภทฐานข้อมูล</label>
+          <div class="seg">
+            <label><input type="radio" name="type" value="mysql" checked><span>MySQL</span></label>
+            <label><input type="radio" name="type" value="postgresql"><span>PostgreSQL</span></label>
+          </div>
+        </div>
+        <div class="row">
+          <div class="field" style="flex:2">
+            <label for="host">IP Server</label>
+            <input id="host" placeholder="เช่น 192.168.1.10" required>
+          </div>
+          <div class="field">
+            <label for="port">Port</label>
+            <input id="port" type="number" min="1" max="65535" value="3306" required>
+          </div>
+        </div>
+        <div class="field">
+          <label for="database">Database</label>
+          <input id="database" placeholder="เช่น hos" required>
+        </div>
+        <div class="row">
+          <div class="field">
+            <label for="user">Username</label>
+            <input id="user" autocomplete="off" required>
+          </div>
+          <div class="field">
+            <label for="password">Password</label>
+            <input id="password" type="password" autocomplete="new-password">
+          </div>
+        </div>
+
+        <div class="divider">Token สำหรับเรียก API</div>
+        <div class="row">
+          <div class="field" style="flex:1">
+            <label for="hospcode">รหัสสถานพยาบาล</label>
+            <input id="hospcode" maxlength="10" placeholder="เช่น 10669">
+          </div>
+          <div class="field" style="flex:2">
+            <label for="apiToken">Token</label>
+            <div class="token-box">
+              <input id="apiToken" readonly placeholder="กดปุ่ม สร้าง Token">
+              <button type="button" id="btnGen" class="btn btn-light">สร้าง Token</button>
+              <button type="button" id="btnCopy" class="btn btn-ghost" title="คัดลอก">📋</button>
+            </div>
+          </div>
+        </div>
+        <p class="hint" style="margin-top:-8px">Token = รหัสสถานพยาบาล + รหัสสุ่ม 10 หลัก · ผู้ที่เรียก API จากภายนอก (เช่น Postman) ต้องส่ง header <code>X-API-Token</code></p>
+
+        <div class="row" style="margin-top:20px">
+          <button type="button" id="btnTest" class="btn btn-light">🔌 ทดสอบการเชื่อมต่อ</button>
+          <button type="submit" id="btnSave" class="btn btn-primary">💾 บันทึกข้อมูลเชื่อมต่อ</button>
+        </div>
+        <a href="/" class="btn btn-ghost btn-block" style="margin-top:10px">← กลับหน้าเข้าสู่ระบบ</a>
+      </form>
+    </div>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/settings.js"></script>
+</body>
+</html>

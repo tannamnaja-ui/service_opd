@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>เข้าสู่ระบบ - ระยะเวลาผู้รับบริการ OPD</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div class="split">
+    <!-- ซ้าย: รูป + ข้อมูลโปรแกรม -->
+    <section class="hero">
+      <div class="hero-head">
+        <div class="hero-logo">⏱</div>
+        <div>
+          <b>ระบบแสดงระยะเวลาผู้รับบริการ OPD</b>
+          <small id="hospLine">งานผู้ป่วยนอก</small>
+        </div>
+      </div>
+
+      <div class="hero-art"><img src="/img/healer.jpg" alt="Healer PJ"></div>
+
+      <div class="hero-foot">
+        <h3>ติดตามเวลารับบริการ ลดการรอคอย ดูแลผู้ป่วยได้ทันเวลา</h3>
+        <p>รวมข้อมูลเวลาตั้งแต่เปิดบริการ ซักประวัติ พบแพทย์ จนถึงรับยา แยกตามจุดบริการ เห็นภาพรวมได้ในหน้าเดียว</p>
+        <div class="chips">
+          <span class="chip">📊 แดชบอร์ดจุดบริการ</span>
+          <span class="chip">⏱ ระยะเวลารอแต่ละขั้นตอน</span>
+          <span class="chip">⚠ แจ้งเตือนเกิน 2 ชั่วโมง</span>
+          <span class="chip">🩺 เฉลี่ยรายห้องตรวจ</span>
+          <span class="chip">🔐 API ปลอดภัยด้วย Token</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ขวา: ฟอร์มเข้าสู่ระบบ -->
+    <section class="login-side">
+      <div class="login-box">
+        <h2>เข้าสู่ระบบ</h2>
+        <p class="lead">กรอกชื่อผู้ใช้และรหัสผ่านของ HOSxP</p>
+
+        <div id="alert" class="alert"></div>
+
+        <form id="loginForm" autocomplete="on">
+          <div class="field">
+            <label for="username">ชื่อผู้ใช้</label>
+            <input id="username" name="username" placeholder="ชื่อผู้ใช้" autocomplete="username" required autofocus>
+          </div>
+          <div class="field">
+            <label for="password">รหัสผ่าน</label>
+            <div class="input-group">
+              <input id="password" name="password" type="password" placeholder="รหัสผ่าน" autocomplete="current-password" required>
+              <button type="button" class="ig-btn" id="btnEye" title="แสดง/ซ่อนรหัสผ่าน">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+            </div>
+          </div>
+          <button id="btnLogin" class="btn btn-primary btn-block btn-lg" type="submit">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+            เข้าสู่ระบบ
+          </button>
+        </form>
+
+        <div class="divider">หรือ</div>
+
+        <form id="bmsForm">
+          <label for="bmsId">BMS Session ID</label>
+          <div class="input-group">
+            <input id="bmsId" placeholder="วาง session id ที่ได้จาก BMS">
+            <button id="btnBms" class="ig-btn" type="submit" title="เข้าสู่ระบบด้วย BMS Session">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+            </button>
+          </div>
+          <p class="hint">เปิดลิงก์ที่มี <b>?bms-session-id=...</b> ระบบจะเข้าให้อัตโนมัติ ไม่ต้องกรอกชื่อผู้ใช้และรหัสผ่าน</p>
+        </form>
+
+        <div class="divider">การตั้งค่า</div>
+        <a href="/settings" class="btn btn-ghost btn-block">⚙ ตั้งค่าการเชื่อมต่อ</a>
+
+        <div class="conn-status" id="connStatus"><span class="dot"></span><span id="connText">กำลังตรวจสอบการเชื่อมต่อ...</span></div>
+      </div>
+    </section>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/login.js"></script>
+</body>
+</html>

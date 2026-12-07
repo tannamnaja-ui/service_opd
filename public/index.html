@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ระยะเวลาผู้รับบริการ OPD</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="side-brand">
+        <div class="brand-icon">⏱</div>
+        <div><b>Service OPD</b><small>ระยะเวลาผู้รับบริการ</small></div>
+      </div>
+      <nav class="menu">
+        <a href="#dashboard" data-view="dashboard"><span class="ico">📊</span>แดชบอร์ดการมารับบริการ</a>
+        <a href="#visits" data-view="visits"><span class="ico">📋</span>ข้อมูลผู้มารับบริการ</a>
+        <a href="#er" data-view="er"><span class="ico">🚑</span>ห้องฉุกเฉิน (ER)</a>
+      </nav>
+      <div class="side-foot">
+        <div class="user-chip"><div class="avatar" id="avatar">?</div><div><b id="userName">-</b><small id="userKind"></small></div></div>
+        <button id="btnLogout" class="btn btn-ghost btn-block btn-sm">ออกจากระบบ</button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="page-head">
+        <div><h2 id="pageTitle">แดชบอร์ดการมารับบริการ</h2><p id="pageSub"></p></div>
+        <div class="head-actions">
+          <button type="button" id="btnExclude" class="btn btn-light opd-only" title="เลือกห้องที่ไม่นำมาคิดเวลา เช่น ห้องให้เลือด / หัตถการ">🚫 ห้องที่ไม่นับเวลา <span class="badge gray" id="exCount">0</span></button>
+          <button type="button" id="btnPrint" class="btn btn-light opd-only" title="พิมพ์สรุปยอดผู้รับบริการ เฉพาะห้องที่นำมาคิดเวลา">🖨 พิมพ์สรุป</button>
+          <button type="button" id="btnAbout" class="btn btn-light">ℹ About · คิดจากอะไร</button>
+        </div>
+      </div>
+
+      <!-- ตัวกรองใช้ร่วมกันทุกเมนู (จุดบริการ/ผู้ป่วยนัด เฉพาะเมนู OPD) -->
+      <div class="card filters" style="margin-bottom:16px">
+        <div class="f"><label for="dStart">วันที่เริ่มต้น</label><input type="date" id="dStart"></div>
+        <div class="f"><label for="dEnd">วันที่สิ้นสุด</label><input type="date" id="dEnd"></div>
+        <div class="f grow opd-only">
+          <label for="depInput">จุดบริการ (main_dep)</label>
+          <div class="combo" id="depCombo">
+            <input id="depInput" placeholder="ทั้งหมด — พิมพ์เพื่อค้นหา" autocomplete="off">
+            <button type="button" class="clear" title="ล้าง">×</button>
+            <div class="combo-list" role="listbox"></div>
+          </div>
+        </div>
+        <div class="f opd-only" style="min-width:auto">
+          <label class="check-appt" title="นับเฉพาะผู้ป่วยที่มีใบนัด (oapp) ตรงกับวันที่มารับบริการ ไม่นับผู้ป่วยที่ไม่ได้นัด">
+            <input type="checkbox" id="onlyAppt" checked> 📅 เฉพาะผู้ป่วยนัด
+          </label>
+        </div>
+        <div class="f" style="min-width:auto"><button id="btnSearch" class="btn btn-primary">🔍 แสดงข้อมูล</button></div>
+      </div>
+      <div id="alert" class="alert"></div>
+
+      <!-- เมนู 1: แดชบอร์ด -->
+      <section id="view-dashboard">
+        <div class="kpis" id="kpis"></div>
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-title">จำนวนผู้รับบริการแยกตามจุดบริการ</div>
+            <div class="card-sub">เรียงจากมากไปน้อย · จุดที่เลือกแสดงสีเข้ม</div>
+            <div class="hbars" id="chartDep"></div>
+          </div>
+          <div class="card">
+            <div class="card-title">ระยะเวลาเฉลี่ยรวมต่อคน แยกตามจุดบริการ</div>
+            <div class="card-sub">เส้นประสีแดง = 2 ชั่วโมง · <span style="color:var(--danger)">แท่งสีแดง ⚠ = เฉลี่ยเกิน 2 ชั่วโมง</span></div>
+            <div class="hbars" id="chartAvg"></div>
+          </div>
+        </div>
+        <div class="card" style="margin-top:16px">
+          <div class="card-title">จำนวนผู้มารับบริการตามช่วงเวลา (เวลาเปิดบริการ)</div>
+          <div class="card-sub"><span id="hourSub">ทุกจุดบริการ</span> · เทียบ ไม่เกิน 2 ชม. กับ เกิน 2 ชม. ในแต่ละชั่วโมง</div>
+          <div class="legend chart-legend">
+            <span><i style="background:var(--ok-bar)"></i>ไม่เกิน 2 ชม. <b id="hourOkSum">0</b></span>
+            <span><i style="background:var(--over-bar)"></i>⚠ เกิน 2 ชม. <b id="hourOverSum">0</b></span>
+            <span class="muted" id="hourUnknown"></span>
+          </div>
+          <div class="vbars pair" id="chartHour"></div>
+          <div class="vaxis" id="axisHour"></div>
+        </div>
+      </section>
+
+      <!-- เมนู 3: ห้องฉุกเฉิน (ER) -->
+      <section id="view-er" class="hidden">
+        <div class="kpis" id="erKpis"></div>
+        <div class="card" style="margin-bottom:16px">
+          <div class="card-title">แยกตามระดับคัดแยก (Triage)</div>
+          <div class="card-sub">จำนวนผู้ป่วยและระยะเวลาเฉลี่ยรวม (เข้า ER ถึงออกจาก ER) ของแต่ละระดับ</div>
+          <div class="levels" id="erLevels"></div>
+        </div>
+        <div class="card">
+          <div class="toolbar">
+            <div class="toolbar-left">
+              <input class="search" id="erSearch" placeholder="ค้นหา HN / ชื่อ-สกุล ในตาราง">
+              <label class="check-over"><input type="checkbox" id="erOnlyOver"> ⚠ แสดงเฉพาะที่ไม่ผ่านเกณฑ์ <span class="badge red" id="erOverCount">0</span></label>
+              <label class="check-ok"><input type="checkbox" id="erOnlyOk"> แสดงเฉพาะที่ผ่านเกณฑ์ <span class="badge okc" id="erOkCount">0</span></label>
+            </div>
+            <div class="legend">
+              <span><i style="background:var(--danger-bg);border:1px solid #f5c6c5"></i>⚠ ไม่ผ่านเกณฑ์ตามระดับ</span>
+              <span>เกณฑ์: Level 1 คัดแยก ≤ 4 นาที · Level 2 พบแพทย์ ≤ 10 นาที · Level 3 (และ 4–5) รวม lab ≤ 2 ชม.</span>
+              <span>ตัวเลขเล็ก = เวลาของแต่ละช่วง: คัดแยก นับจากเข้า ER · แพทย์ นับจากคัดแยก · จ่ายยา นับจากแพทย์ตรวจเสร็จ · ออก นับจากเข้า ER</span>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th class="c">#</th><th class="er-sortable" data-sort="visit">วันที่</th><th class="c er-sortable" data-sort="visit">เข้า ER</th><th class="er-sortable" data-sort="hn">HN</th><th class="er-sortable" data-sort="ptname">ชื่อ-สกุล</th><th class="er-sortable" data-sort="level_id">ระดับคัดแยก</th>
+                  <th class="c er-sortable" data-sort="wait_triage">คัดแยก/ซักประวัติ</th><th class="c er-sortable" data-sort="wait_doctor">แพทย์เริ่มรักษา</th><th class="c er-sortable" data-sort="wait_drug">จ่ายยา</th><th class="c er-sortable" data-sort="lab_min">ผล lab ออก</th><th class="c er-sortable" data-sort="out_min">ออกจาก ER</th><th class="er-sortable er-total" data-sort="total_min">ระยะเวลารวม</th><th class="er-sortable" data-sort="crit_sort">เกณฑ์ตามระดับ</th><th>เหตุผลที่ไม่ผ่าน</th>
+                </tr>
+              </thead>
+              <tbody id="erBody"><tr><td colspan="14" class="empty">กด “แสดงข้อมูล”</td></tr></tbody>
+              <tfoot id="erFoot"></tfoot>
+            </table>
+          </div>
+          <div class="note">วิธีคิดเวลาและที่มาของข้อมูล ดูได้ที่ปุ่ม “About” ด้านบน</div>
+        </div>
+      </section>
+
+      <!-- เมนู 2: ข้อมูลผู้รับบริการ -->
+      <section id="view-visits" class="hidden">
+        <div class="card">
+          <div class="toolbar">
+            <div class="toolbar-left">
+              <input class="search" id="rowSearch" placeholder="ค้นหา HN / ชื่อ-สกุล ในตาราง">
+              <label class="check-over"><input type="checkbox" id="onlyOver"> ⚠ แสดงเฉพาะคนที่เกิน 2 ชั่วโมง <span class="badge red" id="overCount">0</span></label>
+              <label class="check-ok"><input type="checkbox" id="onlyOk"> แสดงเฉพาะที่ไม่เกิน 2 ชั่วโมง <span class="badge okc" id="okCount">0</span></label>
+            </div>
+            <div class="legend">
+              <span><i style="background:var(--danger-bg);border:1px solid #f5c6c5"></i>⚠ เกิน 2 ชั่วโมง</span>
+              <span>ตัวเลขเล็ก = เวลาของแต่ละช่วง: ซักประวัติ นับจากมาถึง · แพทย์ นับจากซักประวัติเสร็จ · จ่ายยา นับจากแพทย์ตรวจเสร็จ</span>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th class="c">#</th><th class="sortable" data-sort="visit">วันที่รับบริการ</th><th class="c sortable" data-sort="visit">เวลาเปิดบริการ</th><th class="sortable" data-sort="hn">HN</th><th class="sortable" data-sort="ptname">ชื่อ-สกุล</th><th class="sortable" data-sort="department">จุดบริการ</th>
+                  <th class="c sortable" data-sort="wait_nurse">พยาบาลซักประวัติ</th><th class="c sortable" data-sort="wait_doctor">แพทย์ตรวจ</th><th class="c sortable" data-sort="wait_drug">จ่ายยา</th><th class="num sortable" data-sort="total_min">ระยะเวลารวม</th>
+                </tr>
+              </thead>
+              <tbody id="tbody"><tr><td colspan="10" class="empty">กด “แสดงข้อมูล”</td></tr></tbody>
+              <tfoot id="tfoot"></tfoot>
+            </table>
+          </div>
+          <div class="note" id="srcNote"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <div class="tip" id="tip"></div>
+
+  <!-- ห้องที่ไม่นับเวลา -->
+  <div class="modal" id="exModal" aria-hidden="true">
+    <div class="modal-box" role="dialog" aria-labelledby="exTitle" style="max-width:640px">
+      <div class="modal-head">
+        <h3 id="exTitle">🚫 ห้องที่ไม่นับเวลา</h3>
+        <button type="button" class="modal-x" data-close title="ปิด">×</button>
+      </div>
+      <div class="modal-body">
+        <p class="about-lead">ติ๊กห้องที่ต้องการตัดออกจากการคำนวณ เช่น ห้องให้เลือด หรือห้องหัตถการที่ใช้เวลาเกิน 2 ชั่วโมงแน่นอน · ผู้ป่วยที่จุดบริการหลัก (<code>main_dep</code>) เป็นห้องเหล่านี้จะไม่ถูกนับในเมนู OPD ทั้งหมด (แดชบอร์ด ตาราง และค่าเฉลี่ย) · บันทึกแล้วใช้ร่วมกันทุกเครื่อง</p>
+        <div class="ex-tools">
+          <input id="exSearch" placeholder="ค้นหาชื่อห้อง / รหัสห้อง">
+          <label class="ex-only"><input type="checkbox" id="exOnlySel"> แสดงเฉพาะที่เลือก</label>
+        </div>
+        <div class="ex-list" id="exList"><div class="empty">กำลังโหลด...</div></div>
+        <div class="ex-foot">
+          <span id="exSummary"></span>
+          <div>
+            <button type="button" class="btn btn-ghost" data-close>ยกเลิก</button>
+            <button type="button" class="btn btn-primary" id="exSave">💾 บันทึก</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- About: วิธีคิดเวลา (ใช้ร่วมกันทั้ง 2 เมนู) -->
+  <div class="modal" id="aboutModal" aria-hidden="true">
+    <div class="modal-box" role="dialog" aria-labelledby="aboutTitle">
+      <div class="modal-head">
+        <h3 id="aboutTitle">ℹ About · ระยะเวลาคิดจากอะไร</h3>
+        <button type="button" class="modal-x" data-close title="ปิด">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="about-opd">
+        <p class="about-lead">ผู้ป่วยนอก (OPD) · เมนู <b>แดชบอร์ด</b> และ <b>ข้อมูลผู้มารับบริการ</b> ใช้ข้อมูลชุดเดียวกันและคิดเวลาแบบเดียวกัน (ไม่รวมผู้ป่วยห้องฉุกเฉิน)</p>
+
+        <h4>ที่มาของเวลาแต่ละจุด (HOSxP)</h4>
+        <table class="about-table">
+          <thead><tr><th>จุด</th><th>ตาราง.คอลัมน์</th><th>ความหมาย</th></tr></thead>
+          <tbody>
+            <tr><td>เปิดบริการ</td><td><code>ovst.vstdate + ovst.vsttime</code></td><td>เวลาลงทะเบียน / มาถึง (จุดเริ่มนับ)</td></tr>
+            <tr><td>พยาบาลซักประวัติ</td><td><code>ovst_service_time</code> type <code>OPD-SCREEN</code> → <code>service_begin_datetime</code></td><td>เวลาเริ่มซักประวัติ (เอาเวลาแรกสุด)</td></tr>
+            <tr><td>แพทย์ตรวจ</td><td><code>ovst_service_time</code> type <code>OPD-DOCTOR</code> → <code>service_begin_datetime</code></td><td>เวลาแพทย์เริ่มตรวจ (เอาเวลาแรกสุด)</td></tr>
+            <tr><td>จ่ายยา</td><td colspan="2">ลองทุกแหล่งให้อัตโนมัติ <b>ทีละราย</b> ใช้แหล่งแรกที่มีเวลาบันทึก ตามลำดับด้านล่าง (โรงพยาบาลที่บางครั้งกดจ่ายยา บางครั้งไม่กด หรือใช้ปะปนกัน ก็คิดเวลาได้)
+              <ol class="drug-chain" id="aboutDrug"></ol></td></tr>
+            <tr><td>ผู้ป่วยนัด</td><td><code>oapp.hn = ovst.hn</code> และ <code>oapp.nextdate = ovst.vstdate</code></td><td>ติ๊ก “เฉพาะผู้ป่วยนัด” = นับเฉพาะคนที่มีใบนัดตรงกับวันที่มารับบริการ ไม่นับผู้ป่วยที่ไม่ได้นัด (ใช้กับทั้ง 2 เมนู)</td></tr>
+            <tr><td>ห้องที่ไม่นับเวลา</td><td><code>ovst.main_dep</code> อยู่ในรายการที่เลือก (ปุ่ม “🚫 ห้องที่ไม่นับเวลา”)</td><td>ตัดออกจากเมนู OPD ทั้งหมด เช่น ห้องให้เลือด / หัตถการ ที่ใช้เวลานานแน่นอน</td></tr>
+            <tr><td>ไม่นับผู้ป่วย ER</td><td>visit ที่มีแถวใน <code>er_regist</code></td><td>ผู้ป่วยที่ลงทะเบียนห้องฉุกเฉิน ตัดออกจาก OPD ทั้งหมด ไปแสดงที่เมนู “ห้องฉุกเฉิน (ER)”</td></tr>
+            <tr><td>จุดบริการ</td><td><code>ovst.main_dep</code> ↔ <code>kskdepartment.depcode</code></td><td>ห้องตรวจหลักของ visit</td></tr>
+          </tbody>
+        </table>
+        <p class="about-src" id="aboutSrc"></p>
+
+        <h4>วิธีคำนวณ</h4>
+        <ul>
+          <li><b>ตัวเลขเล็กใต้เวลา = เวลาของแต่ละช่วง</b> (ไม่ได้นับจากเวลามาถึงทุกช่อง)
+            <ul>
+              <li>OPD · พยาบาลซักประวัติ = เวลามาถึง → เริ่มซักประวัติ</li>
+              <li>OPD · แพทย์ตรวจ = <b>ซักประวัติเสร็จ</b> (<code>OPD-SCREEN</code> เวลาสิ้นสุดรอบแรก) → แพทย์เริ่มตรวจ</li>
+              <li>OPD · จ่ายยา = <b>แพทย์ตรวจเสร็จ</b> (<code>OPD-DOCTOR</code> เวลาสิ้นสุดครั้งสุดท้าย) → ได้รับยา</li>
+              <li>ถ้าไม่มีเวลาเสร็จของขั้นก่อนหน้า ใช้เวลาเริ่มของขั้นนั้น หรือย้อนไปขั้นก่อน ใต้ตัวเลขจะบอกว่า “จาก…” จุดไหน</li>
+              <li>ถ้าขั้นถัดไปเริ่ม <b>ก่อน</b> ขั้นก่อนหน้าเสร็จ จะแสดงป้าย <span class="badge overlap">เวลาทับซ้อน</span> และไม่นำมาคิดเฉลี่ย</li>
+              <li><b>คนไข้ไม่มียา</b> (ใน <code>opitemrece</code> ของ vn นั้น ไม่มีหมวด <code>income</code> 03 ค่ายาและสารอาหารทางเส้นเลือด / 04 ค่ายากลับบ้าน / 17 ค่ายานอกบัญชียาหลักฯ และไม่มีเวลาจ่ายยา) = ช่องจ่ายยาแสดง <span class="badge nodrug">ไม่มียา</span> เวลา 0 · นับว่ารับบริการครบ โดยระยะเวลารวมจบที่แพทย์ตรวจเสร็จ · ค่าเฉลี่ยช่องจ่ายยาคิดเฉพาะคนที่มียา</li>
+            </ul></li>
+          <li><b>ระยะเวลารวม</b> = เวลาจุดสุดท้ายที่มีบันทึก − เวลาเปิดบริการ · ถ้ายังไม่มีเวลาจ่ายยาจะมีป้าย <span class="badge gray">ยังไม่ครบ</span></li>
+          <li><b>เกิน 2 ชั่วโมง</b> (120 นาที) แสดง <span class="badge red">⚠ สีแดง</span></li>
+          <li><b>ค่าเฉลี่ย</b> คิดเฉพาะรายที่มีเวลาของจุดนั้น (รายที่ว่างไม่นำมาหาร) · ไม่เลือกห้อง = เฉลี่ยทั้งหมด · เลือกห้อง = เฉลี่ยเฉพาะห้องนั้น</li>
+          <li>คิดจาก วันที่+เวลา เต็ม จึงข้ามเที่ยงคืนได้ถูกต้อง · ถ้าเวลาจุดใด <b>ก่อน</b> เวลาเปิดบริการ จะไม่นำมาคิด</li>
+          <li><b>กราฟตามช่วงเวลา</b> นับจากชั่วโมงของเวลาเปิดบริการ</li>
+        </ul>
+
+        <h4>ตรวจข้อมูลผิดปกติ</h4>
+        <ul>
+          <li>ช่วงเวลาที่ <b>เกิน 24 ชั่วโมง</b> จากจุดเริ่ม ถือว่าลงวันที่/เวลาผิด ไม่นำมาคิด</li>
+          <li>เวลาที่อยู่วันถัดไปจะมีป้าย <b>(+1 วัน)</b> ต่อท้าย</li>
+        </ul>
+
+        <h4>ไม่ได้ใช้ (ไม่ใช่เวลาเริ่มบริการจริง)</h4>
+        <p class="about-muted"><code>opdscreen.begintime/outtime/endtime</code>, <code>service_time.serviceN</code>, <code>ovst.cur_dep_time</code>, <code>ovst_seq.rx_queue_time</code>, <code>opitemrece.rxtime</code></p>
+        </div>
+
+        <div class="about-er">
+        <p class="about-lead">ห้องฉุกเฉิน (ER) · แยกจาก OPD ทั้งข้อมูลและเกณฑ์ · นับทุก visit ที่ลงทะเบียนห้องฉุกเฉิน</p>
+        <h4>ที่มาของเวลาแต่ละจุด (HOSxP)</h4>
+        <table class="about-table">
+          <thead><tr><th>จุด</th><th>ตาราง.คอลัมน์</th><th>ความหมาย</th></tr></thead>
+          <tbody>
+            <tr><td>ผู้ป่วย ER</td><td><code>er_regist</code> (คีย์ <code>vn</code>) ตาม <code>er_regist.vstdate</code></td><td>ทุก visit ที่ลงทะเบียนห้องฉุกเฉิน (ไม่ใช้เงื่อนไขผู้ป่วยนัด)</td></tr>
+            <tr><td>เข้า ER</td><td><code>er_regist.enter_er_time</code></td><td>เวลามาถึงห้องฉุกเฉิน (จุดเริ่มนับ)</td></tr>
+            <tr><td>คัดแยก/ซักประวัติ</td><td><code>er_regist.triage_datetime</code><br><small>ถ้าว่าง ใช้ครั้งแรกใน <code>er_regist_triage_history.assessment_datetime</code></small></td><td>เวลาที่พยาบาลยืนยันระดับคัดแยก (ไม่ใช่เวลากดบันทึกฟอร์ม)</td></tr>
+            <tr><td>ระดับคัดแยก</td><td><code>er_regist.er_emergency_level_id</code> ↔ <code>er_emergency_level</code></td><td>ใช้กำหนดเกณฑ์ของแต่ละราย (รายละเอียดในตาราง “เกณฑ์แต่ละระดับคัดแยก” ด้านล่าง)</td></tr>
+            <tr><td>แพทย์เริ่มรักษา</td><td><code>er_regist.doctor_tx_time</code></td><td>เวลาแพทย์เริ่มรักษา</td></tr>
+            <tr><td>จ่ายยา</td><td colspan="2">ลองทุกแหล่งให้อัตโนมัติ <b>ทีละราย</b> ใช้แหล่งแรกที่มีเวลาบันทึก ตามลำดับด้านล่าง (แบบเดียวกับ OPD)
+              <ol class="drug-chain" id="aboutDrugEr"></ol></td></tr>
+            <tr><td>ออกจาก ER</td><td><code>er_regist.leave_datetime</code><br><small>ถ้าว่าง ใช้ <code>er_regist.finish_time</code> (จบเคส)</small></td><td>ระยะเวลารวม = เข้า ER → ออกจาก ER หรือผล lab ออก (อันที่หลังสุด) · ถ้ายังไม่ออก ใช้จุดสุดท้ายที่มีเวลา</td></tr>
+            <tr><td>ผล lab ออก</td><td><code>lab_head.report_date</code> + <code>report_time</code> (ล่าสุดของ visit)</td><td>นับรวมในระยะเวลารวม เพราะเกณฑ์ Level 3 ต้องไม่เกิน 2 ชม. รวมการทำ lab</td></tr>
+          </tbody>
+        </table>
+
+        <h4>เกณฑ์แต่ละระดับคัดแยก</h4>
+        <p class="about-muted">แต่ละรายถูกวัดด้วยเกณฑ์ <b>ของระดับตัวเองเพียงข้อเดียว</b> ตาม <code>er_regist.er_emergency_level_id</code> · ชื่อระดับจาก <code>er_emergency_level</code></p>
+        <table class="about-table about-levels">
+          <thead><tr><th>ระดับ</th><th>ความหมาย</th><th>วัดจาก (ช่วงเวลา)</th><th>ผ่านเกณฑ์</th><th>ไม่ผ่านเกณฑ์</th><th>ยังไม่มีข้อมูล</th></tr></thead>
+          <tbody>
+            <tr><td><span class="lv lv1">Level 1</span><br><small>Resuscitate (กู้ชีพทันที)</small></td>
+              <td><b>ผู้ป่วยวิกฤต</b> ต้องได้รับการรักษาทันที</td>
+              <td>เข้า ER → <b>คัดแยก</b><br><small><code>enter_er_time</code> → <code>triage_datetime</code> (ว่าง ใช้ <code>er_regist_triage_history</code>)</small></td>
+              <td class="okc-t">คัดแยกภายใน <b>4 นาที</b> (≤ 4:00)</td><td class="td-over">เกิน 4 นาที</td><td>ไม่มีเวลาคัดแยก</td></tr>
+            <tr><td><span class="lv lv2">Level 2</span><br><small>Emergency (ฉุกเฉินเร่งด่วน)</small></td>
+              <td><b>ฉุกเฉินเร่งด่วน</b> ต้องพบแพทย์เร็ว</td>
+              <td>เข้า ER → <b>แพทย์เริ่มรักษา</b><br><small><code>enter_er_time</code> → <code>doctor_tx_time</code></small></td>
+              <td class="okc-t">พบแพทย์ภายใน <b>10 นาที</b> (≤ 10:00)</td><td class="td-over">เกิน 10 นาที</td><td>ไม่มีเวลาแพทย์เริ่มรักษา</td></tr>
+            <tr><td><span class="lv lv3">Level 3</span><br><small>Urgency (ด่วนมาก)</small></td>
+              <td><b>ฉุกเฉินทั่วไป</b> บริหารเวลาตามแนวทาง รวมการทำ lab</td>
+              <td>เข้า ER → <b>ออกจาก ER หรือผล lab ออก</b> (อันที่หลังสุด)<br><small><code>leave_datetime</code> / <code>finish_time</code> · <code>lab_head.report_date + report_time</code></small></td>
+              <td class="okc-t">ระยะเวลารวมไม่เกิน <b>2 ชั่วโมง</b> (≤ 120 นาที)</td><td class="td-over">เกิน 2 ชั่วโมง</td><td>ยังไม่มีเวลาใดเลยหลังเข้า ER</td></tr>
+            <tr><td><span class="lv lv4">Level 4</span><br><small>Semi Urgency (ด่วน)</small></td>
+              <td>ไม่ได้กำหนดเกณฑ์เฉพาะ ใช้แบบเดียวกับ Level 3</td>
+              <td>เข้า ER → ออกจาก ER หรือผล lab ออก</td>
+              <td class="okc-t">≤ <b>2 ชั่วโมง</b></td><td class="td-over">เกิน 2 ชั่วโมง</td><td>ยังไม่มีเวลาใดเลยหลังเข้า ER</td></tr>
+            <tr><td><span class="lv lv5">Level 5</span><br><small>Non Urgency (รอได้)</small></td>
+              <td>ไม่ได้กำหนดเกณฑ์เฉพาะ ใช้แบบเดียวกับ Level 3</td>
+              <td>เข้า ER → ออกจาก ER หรือผล lab ออก</td>
+              <td class="okc-t">≤ <b>2 ชั่วโมง</b></td><td class="td-over">เกิน 2 ชั่วโมง</td><td>ยังไม่มีเวลาใดเลยหลังเข้า ER</td></tr>
+            <tr><td><span class="lv lv0">ยังไม่ระบุระดับ</span></td>
+              <td>พยาบาลยังไม่ได้ลงระดับคัดแยก</td>
+              <td>เข้า ER → ออกจาก ER หรือผล lab ออก</td>
+              <td class="okc-t">≤ <b>2 ชั่วโมง</b></td><td class="td-over">เกิน 2 ชั่วโมง</td><td>ยังไม่มีเวลาใดเลยหลังเข้า ER</td></tr>
+          </tbody>
+        </table>
+        <ul class="about-muted" style="margin-top:6px">
+          <li><b>ผ่านเกณฑ์</b> = เวลาไม่เกินเกณฑ์ (เท่ากับเกณฑ์ถือว่าผ่าน) · <b>ไม่ผ่าน</b> = แถวสีแดง ⚠ · <b>ยังไม่มีข้อมูล</b> = ไม่นับเป็นผ่านหรือไม่ผ่าน</li>
+          <li>ระยะเวลารวมของ Level 3–5 ถ้ายังไม่ออกจาก ER ใช้เวลาจุดสุดท้ายที่มีบันทึก (คัดแยก / แพทย์ / จ่ายยา / ผล lab) จึงอาจเปลี่ยนเป็น “ไม่ผ่าน” ได้เมื่อมีเวลาออกเพิ่ม</li>
+          <li>ทุกระดับยังคิดเวลาเฉลี่ยของทุกช่วง (คัดแยก แพทย์ จ่ายยา ระยะเวลารวม) ให้ดูเหมือนกัน แต่ใช้ตัดสินผ่าน/ไม่ผ่านเฉพาะช่วงของเกณฑ์ระดับนั้น</li>
+        </ul>
+
+        <h4>วิธีคำนวณ</h4>
+        <ul>
+          <li><b>ตัวเลขเล็กใต้เวลา = เวลาของแต่ละช่วง</b>
+            <ul>
+              <li>คัดแยก = เข้า ER → คัดแยก</li>
+              <li>แพทย์ = คัดแยก → แพทย์เริ่มรักษา (ER ไม่มีเวลาคัดแยกเสร็จแยก)</li>
+              <li>จ่ายยา = แพทย์ตรวจเสร็จ → ได้รับยา · คนไข้ไม่มียา = <span class="badge nodrug">ไม่มียา</span> เวลา 0</li>
+              <li>ผล lab ออก / ออกจาก ER = นับจากเข้า ER</li>
+              <li>ถ้าขั้นถัดไปเริ่ม <b>ก่อน</b> ขั้นก่อนหน้า จะแสดงป้าย <span class="badge overlap">เวลาทับซ้อน</span> และไม่นำมาคิดเฉลี่ย</li>
+            </ul></li>
+          <li><b>ระยะเวลารวม</b> = เข้า ER → ออกจาก ER หรือผล lab ออก (อันที่หลังสุด) · ถ้ายังไม่ออกจะมีป้าย <span class="badge gray">ยังไม่ออก</span></li>
+          <li><b>ไม่ผ่านเกณฑ์ตามระดับ</b> แสดง <span class="badge red">⚠ สีแดง</span> · ยังไม่มีเวลาที่เกณฑ์ใช้วัด = “ยังไม่มีข้อมูล” (ไม่นับเป็นผ่านหรือไม่ผ่าน)</li>
+          <li><b>ค่าเฉลี่ย</b> คิดเฉพาะรายที่มีเวลาของจุดนั้น (รายที่ว่างไม่นำมาหาร)</li>
+        </ul>
+
+        <h4>ตรวจข้อมูลผิดปกติ</h4>
+        <ul>
+          <li>ช่วงเวลาที่ <b>เกิน 24 ชั่วโมง</b> จากเข้า ER ถือว่าลงวันที่/เวลาผิด ไม่นำมาคิด</li>
+          <li>เวลาออก/จบเคส/ผล lab ที่เป็น <b>00:00:00 พอดี</b> ถือว่าลงแค่วันที่ ไม่ได้ลงเวลา จึงไม่นำมาใช้</li>
+          <li>เวลาที่อยู่วันถัดไปจะมีป้าย <b>(+1 วัน)</b> ต่อท้าย</li>
+        </ul>
+
+        <h4>ไม่ได้ใช้</h4>
+        <p class="about-muted"><code>ovst_service_time</code> OPD-ER (เวลาเปิด–ปิด chart), <code>er_nursing_detail.arrive_time</code> (ว่าง), <code>opdscreen.begintime</code></p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/vendor/crypto-js.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/app.js"></script>
+</body>
+</html>
