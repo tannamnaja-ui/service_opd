@@ -4,7 +4,6 @@ const path = require('path');
 const crypto = require('crypto');
 const config = require('./server/config');
 const db = require('./server/db');
-const bms = require('./server/bms');
 const Q = require('./server/queries');
 const IPD = require('./server/ipd');
 const NCD = require('./server/ncd');
@@ -16,7 +15,7 @@ app.disable('x-powered-by');
 app.use(express.json({ limit: '100kb' }));
 
 // ---------------- sessions (in-memory) ----------------
-const sessions = new Map(); // sid -> { user, kind: 'db'|'bms', conn, exp }
+const sessions = new Map(); // sid -> { user, kind: 'db', exp }
 function newSession(data) {
   const sid = crypto.randomBytes(32).toString('hex');
   sessions.set(sid, { ...data, exp: Date.now() + SESSION_HOURS * 3600e3 });
@@ -70,7 +69,6 @@ function mergeDb(input) {
 }
 
 function runnerFor(session) {
-  if (session && session.kind === 'bms') return (sql, params) => bms.executeSql(session.conn, sql, params);
   const cfg = config.load();
   if (!config.isDbConfigured(cfg)) throw Object.assign(new Error('ยังไม่ได้ตั้งค่าการเชื่อมต่อฐานข้อมูล'), { status: 503 });
   return (sql, params) => db.query(cfg.db, sql, params);
@@ -173,28 +171,6 @@ app.post('/api/auth/login', wrap(async (req, res) => {
   const user = { name: u.officer_name || u.officer_login_name, login: u.officer_login_name };
   const sid = newSession({ user, kind: 'db' });
   res.json({ ok: true, session: sid, apiToken: cfg.apiToken, user, kind: 'db' });
-}));
-
-app.post('/api/auth/bms', wrap(async (req, res) => {
-  const sessionId = String(req.body.sessionId || '').trim();
-  if (!sessionId || sessionId.length > 200) return res.status(400).json({ ok: false, message: 'BMS Session ID ไม่ถูกต้อง' });
-  let info;
-  try { info = await bms.retrieveBmsSession(sessionId); } catch (e) {
-    return res.status(401).json({ ok: false, message: e.message });
-  }
-  const cfg = config.load();
-  // ถ้ายังไม่มี token ให้สร้างอัตโนมัติจากรหัสสถานพยาบาลใน opdconfig
-  if (!cfg.apiToken) {
-    let hospcode = cfg.hospcode;
-    if (!hospcode) { try { hospcode = await readHospcode((s, p) => bms.executeSql(info.conn, s, p)); } catch { /* ignore */ } }
-    if (!hospcode) return res.status(503).json({ ok: false, message: 'ยังไม่ได้สร้าง Token ในหน้าตั้งค่าการเชื่อมต่อ' });
-    cfg.hospcode = hospcode;
-    cfg.apiToken = config.generateToken(hospcode);
-    config.save(cfg);
-  }
-  const user = { name: info.userInfo.name || 'BMS User', location: info.userInfo.location || '' };
-  const sid = newSession({ user, kind: 'bms', conn: info.conn });
-  res.json({ ok: true, session: sid, apiToken: cfg.apiToken, user, kind: 'bms' });
 }));
 
 app.get('/api/auth/me', (req, res) => {

@@ -9,7 +9,7 @@
   API.get('/api/auth/me').catch(() => { API.S.clear(); location.href = '/'; });
   const user = API.S.user || {};
   $('userName').textContent = user.name || '-';
-  $('userKind').textContent = API.S.kind === 'bms' ? 'BMS Session' : 'HOSxP User';
+  $('userKind').textContent = 'HOSxP User';
   $('avatar').textContent = (user.name || '?').trim().charAt(0);
   $('homeUserName').textContent = $('userName').textContent;
   $('homeUserKind').textContent = $('userKind').textContent;
@@ -19,7 +19,7 @@
   $('btnLogout').onclick = async () => {
     try { await API.post('/api/auth/logout'); } catch { /* ignore */ }
     API.S.clear();
-    API.cookie.remove('bms-session-id');
+   
     location.href = '/';
   };
 

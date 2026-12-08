@@ -39,7 +39,6 @@ npm start
 2. กด **ทดสอบการเชื่อมต่อ**
 3. กด **สร้าง Token** (= รหัสสถานพยาบาล + รหัสสุ่ม 10 หลัก) → **บันทึกข้อมูลเชื่อมต่อ**
 4. Login ด้วย `officer.officer_login_name` / รหัสผ่าน (ตรวจเทียบกับ MD5 ใน `officer_login_password_md5`)
-   หรือเปิดจาก HOSxP ด้วย `http://<server>:3502/?bms-session-id=XXXX` จะเข้าระบบอัตโนมัติ
 
 ## API
 - ข้อมูลทั้งหมดเรียกผ่าน `GET /api/x/<เส้นทางที่เข้ารหัส AES-256>` และต้องส่ง header `X-API-Token: <token>`
